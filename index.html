@@ -1,0 +1,454 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { LucideRotateCw, LucideTrash2, LucideUpload, LucideTrophy, LucideEye, LucideEyeOff, LucideLock, LucideCheck } from 'lucide-react';
+
+const App = () => {
+  // --- STATE ---
+  const [players, setPlayers] = useState(["Học sinh 1", "Học sinh 2", "Học sinh 3"]);
+  const [newPlayersInput, setNewPlayersInput] = useState("");
+  const [spinning, setSpinning] = useState(false);
+  const [winner, setWinner] = useState(null);
+  const [activeQuestion, setActiveQuestion] = useState(null);
+  const [answeredQuestions, setAnsweredQuestions] = useState([]);
+  const [showResult, setShowResult] = useState(null); 
+  
+  // Keyword game state
+  const [targetKeyword, setTargetKeyword] = useState("");
+  const [tempKeyword, setTempKeyword] = useState("");
+  const [showKeywordInput, setShowKeywordInput] = useState(true);
+  const [isSecureEntry, setIsSecureEntry] = useState(true);
+  const [revealedIndices, setRevealedIndices] = useState([]);
+  const [jumbledLetters, setJumbledLetters] = useState([]);
+  const [canPickLetter, setCanPickLetter] = useState(false);
+
+  const canvasRef = useRef(null);
+
+  // --- DATA ---
+  const questions = [
+    { id: 1, q: "Biết rằng tôi có ánh kim\nDẫn điện, nhiệt giỏi khỏi tìm tới ai\nUốn cong, dát mỏng, kéo dài\nLàm khung nhà cửa vững ai sánh bằng", options: ["Gỗ", "Kim loại", "Gốm sứ", "Nhựa"], answer: 1 },
+    { id: 2, q: "Dùng làm chum vại, chậu hoa\nBát đĩa, chai lọ trong nhà cũng luôn\nCông đoạn đất sét, tạo khuôn\nTráng men, nung nóng ăn mòn khỏi lo", options: ["Gỗ", "Kim loại", "Gốm sứ", "Nhựa"], answer: 2 },
+    { id: 3, q: "Đàn hồi phải nhắc tới tôi\nĐặc trưng dễ thấy trên đời bạn ơi\nCó thể làm đệm bạn ngồi\nCũng làm săm lốp bao đời cho xe", options: ["Cao su", "Kim loại", "Gốm sứ", "Nhựa"], answer: 0 },
+    { id: 4, q: "Bền nên làm ghế làm nhà\nLàm giường, làm tủ ai mà chẳng ưng\nChịu lực tốt lắm, thế nhưng\nVẫn bị mối mọt thẳng thừng đục khoen", options: ["Kim loại", "Gỗ", "Gốm sứ", "Nhựa"], answer: 1 },
+    { id: 5, q: "Cứng thì làm ghế làm bàn\nMỏng manh túi bóng thay làn xách đi\nBền, nhẹ, giá cũng dễ chi\nHãy tái sử dụng chú dì nhớ nha", options: ["Kim loại", "Gỗ", "Gốm sứ", "Nhựa"], answer: 3 },
+    { id: 6, q: "Là tôi trong suốt không màu\nThành bình, chai, lọ có màu được ngay\nTính tôi vốn dĩ thẳng ngay\nNên giòn, dễ vỡ, chắc tay mới bền.", options: ["Kim loại", "Gỗ", "Thủy tinh", "Nhựa"], answer: 2 },
+  ];
+
+  // --- EFFECTS ---
+  useEffect(() => {
+    drawWheel();
+  }, [players]);
+
+  // --- KEYWORD LOGIC ---
+  const setupGame = () => {
+    if (!tempKeyword.trim()) return;
+    const cleanKeyword = tempKeyword.trim().toUpperCase();
+    setTargetKeyword(cleanKeyword);
+    
+    // Khởi tạo chữ cái lộn xộn (không tính khoảng trắng)
+    const letters = cleanKeyword.split('').map((char, index) => ({
+      char,
+      originalIndex: index,
+      id: Math.random()
+    })).filter(l => l.char !== ' ').sort(() => Math.random() - 0.5);
+    
+    setJumbledLetters(letters);
+    setRevealedIndices([]);
+    setShowKeywordInput(false);
+    setCanPickLetter(false);
+    setAnsweredQuestions([]);
+  };
+
+  const resetKeyword = () => {
+    setShowKeywordInput(true);
+    setTargetKeyword("");
+    setTempKeyword("");
+    setRevealedIndices([]);
+    setJumbledLetters([]);
+  };
+
+  // --- WHEEL LOGIC ---
+  const drawWheel = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const size = canvas.width;
+    const center = size / 2;
+    const radius = center - 10;
+
+    ctx.clearRect(0, 0, size, size);
+
+    if (players.length === 0) {
+      ctx.fillStyle = "#fff";
+      ctx.textAlign = "center";
+      ctx.font = "16px Arial";
+      ctx.fillText("Nhập danh sách học sinh...", center, center);
+      return;
+    }
+
+    const angleStep = (2 * Math.PI) / players.length;
+
+    players.forEach((player, i) => {
+      ctx.beginPath();
+      ctx.moveTo(center, center);
+      ctx.arc(center, center, radius, i * angleStep, (i + 1) * angleStep);
+      ctx.fillStyle = i % 2 === 0 ? '#10b981' : '#059669';
+      ctx.fill();
+      ctx.strokeStyle = '#064e3b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(center, center);
+      ctx.rotate(i * angleStep + angleStep / 2);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 13px Arial";
+      ctx.fillText(player.substring(0, 15), radius - 10, 5);
+      ctx.restore();
+    });
+
+    // Draw center pin
+    ctx.beginPath();
+    ctx.arc(center, center, 10, 0, Math.PI * 2);
+    ctx.fillStyle = "#facc15";
+    ctx.fill();
+  };
+
+  const spinWheel = () => {
+    if (spinning || players.length === 0) return;
+    setSpinning(true);
+    setWinner(null);
+    playSound('spin');
+
+    const duration = 10000; 
+    const start = performance.now();
+    const totalRotation = 360 * 8 + Math.random() * 360;
+    const canvas = canvasRef.current;
+
+    const animate = (now) => {
+      const elapsed = now - start;
+      const progress = Math.min(elapsed / duration, 1);
+      const easeOut = 1 - Math.pow(1 - progress, 4);
+      const currentRotation = totalRotation * easeOut;
+      
+      canvas.style.transform = `rotate(${currentRotation}deg)`;
+
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        setSpinning(false);
+        const finalAngle = (currentRotation % 360);
+        const playerIndex = Math.floor(((360 - finalAngle) % 360) / (360 / players.length));
+        setWinner(players[playerIndex]);
+        playSound('win');
+      }
+    };
+    requestAnimationFrame(animate);
+  };
+
+  const addPlayersManually = () => {
+    const names = newPlayersInput.split('\n').map(n => n.trim()).filter(n => n);
+    setPlayers([...players, ...names]);
+    setNewPlayersInput("");
+  };
+
+  const clearPlayers = () => {
+    setPlayers([]);
+    setWinner(null);
+  };
+
+  const selectQuestion = (q) => {
+    if (answeredQuestions.includes(q.id)) return;
+    setActiveQuestion(q);
+    setShowResult(null);
+  };
+
+  const handleAnswer = (index) => {
+    if (index === activeQuestion.answer) {
+      setShowResult('correct');
+      playSound('correct');
+      setAnsweredQuestions([...answeredQuestions, activeQuestion.id]);
+      setCanPickLetter(true);
+    } else {
+      setShowResult('incorrect');
+      playSound('wrong');
+    }
+    setTimeout(() => {
+        if (index === activeQuestion.answer) setActiveQuestion(null);
+    }, 2000);
+  };
+
+  const pickLetter = (item) => {
+    if (!canPickLetter) return;
+    setRevealedIndices([...revealedIndices, item.originalIndex]);
+    setJumbledLetters(jumbledLetters.filter(l => l.id !== item.id));
+    setCanPickLetter(false);
+  };
+
+  const playSound = (type) => {
+    try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === 'spin') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(120, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(20, ctx.currentTime + 10);
+        gain.gain.setValueAtTime(0.05, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 10);
+        osc.start(); osc.stop(ctx.currentTime + 10);
+        } else if (type === 'win' || type === 'correct') {
+        osc.frequency.setValueAtTime(500, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1000, ctx.currentTime + 0.3);
+        gain.gain.setValueAtTime(0.1, ctx.currentTime);
+        osc.start(); osc.stop(ctx.currentTime + 0.3);
+        } else if (type === 'wrong') {
+        osc.frequency.setValueAtTime(100, ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(50, ctx.currentTime + 0.4);
+        gain.gain.setValueAtTime(0.1, ctx.currentTime);
+        osc.start(); osc.stop(ctx.currentTime + 0.4);
+        }
+    } catch (e) {}
+  };
+
+  return (
+    <div className="min-h-screen bg-[#064e3b] text-white p-6 font-sans flex flex-col overflow-hidden select-none">
+      
+      {/* HEADER */}
+      <div className="text-center mb-6">
+        <h1 className="text-4xl font-extrabold uppercase tracking-tight text-yellow-400 drop-shadow-lg">
+          VÒNG QUAY VẬT LIỆU MAY MẮN
+        </h1>
+      </div>
+
+      <div className="flex-1 grid grid-cols-12 gap-6 items-stretch overflow-hidden">
+        
+        {/* LEFT: WHEEL & PLAYER INPUT */}
+        <div className="col-span-4 bg-[#065f46] p-4 rounded-3xl border border-emerald-500/30 shadow-2xl flex flex-col items-center">
+          <div className="flex items-center gap-2 mb-4">
+            <LucideRotateCw className="w-5 h-5 text-yellow-400" />
+            <span className="font-bold text-lg">Danh sách người chơi</span>
+          </div>
+          
+          <div className="relative mb-6">
+             {/* Indicator arrow */}
+             <div className="absolute -right-4 top-1/2 -translate-y-1/2 z-10 w-0 h-0 border-t-[15px] border-t-transparent border-b-[15px] border-b-transparent border-r-[25px] border-r-yellow-400 shadow-lg"></div>
+            
+            <canvas 
+              ref={canvasRef} 
+              width={320} 
+              height={320} 
+              className="rounded-full shadow-2xl transition-transform duration-[10000ms] ease-out border-8 border-emerald-800"
+            />
+            {winner && !spinning && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/70 rounded-full animate-fadeIn backdrop-blur-sm">
+                <div className="text-center p-4">
+                  <p className="text-xs uppercase font-bold text-yellow-400 tracking-widest">Người được chọn</p>
+                  <p className="text-3xl font-black text-white drop-shadow-md">{winner}</p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <button 
+            onClick={spinWheel}
+            disabled={spinning || players.length === 0}
+            className={`w-full py-4 rounded-2xl font-black text-2xl mb-4 transition-all active:scale-95 shadow-xl ${
+              spinning ? 'bg-gray-600 cursor-not-allowed' : 'bg-yellow-500 hover:bg-yellow-400 text-[#064e3b]'
+            }`}
+          >
+            {spinning ? 'ĐANG QUAY...' : 'QUAY NGAY'}
+          </button>
+
+          <div className="w-full flex-1 flex flex-col gap-3 min-h-0">
+            <textarea 
+              placeholder="Nhập tên học sinh (mỗi người 1 dòng)..."
+              value={newPlayersInput}
+              onChange={(e) => setNewPlayersInput(e.target.value)}
+              className="flex-1 p-3 rounded-xl bg-emerald-900/80 text-white border border-emerald-600 focus:ring-2 focus:ring-yellow-500 outline-none resize-none text-sm leading-relaxed"
+            />
+            <div className="flex gap-2">
+              <button onClick={addPlayersManually} className="flex-1 bg-emerald-500 hover:bg-emerald-400 p-3 rounded-xl font-bold text-sm transition-colors flex items-center justify-center gap-2">
+                <LucideCheck className="w-4 h-4" /> Thêm danh sách
+              </button>
+              <button onClick={clearPlayers} className="p-3 bg-red-600 hover:bg-red-500 rounded-xl transition-colors">
+                <LucideTrash2 className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-[10px] text-emerald-300 text-center uppercase tracking-widest opacity-60">Sĩ số: {players.length}</p>
+          </div>
+        </div>
+
+        {/* MIDDLE: QUESTIONS */}
+        <div className="col-span-4 bg-[#065f46] p-4 rounded-3xl border border-emerald-500/30 shadow-2xl flex flex-col items-center">
+            <h2 className="text-xl font-black mb-6 text-yellow-400">THỬ THÁCH VẬT LIỆU</h2>
+            
+            {!activeQuestion ? (
+              <div className="grid grid-cols-2 gap-4 w-full">
+                {questions.map((q) => (
+                  <button
+                    key={q.id}
+                    onClick={() => selectQuestion(q)}
+                    disabled={answeredQuestions.includes(q.id)}
+                    className={`h-24 rounded-2xl flex items-center justify-center text-4xl font-black transition-all shadow-lg transform hover:scale-105 active:scale-95 ${
+                      answeredQuestions.includes(q.id) 
+                        ? 'bg-gray-800 text-gray-600 border-none opacity-40' 
+                        : 'bg-white text-[#064e3b] border-b-8 border-yellow-500'
+                    }`}
+                  >
+                    {q.id}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="w-full animate-fadeIn flex flex-col h-full">
+                <div className="bg-white text-emerald-900 p-5 rounded-2xl mb-4 shadow-inner min-h-[160px] whitespace-pre-line text-center font-bold text-lg flex items-center justify-center border-l-8 border-yellow-500">
+                  "{activeQuestion.q}"
+                </div>
+                
+                <div className="grid grid-cols-1 gap-3">
+                  {activeQuestion.options.map((opt, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => handleAnswer(idx)}
+                      disabled={showResult !== null}
+                      className={`p-4 rounded-xl border-2 font-bold text-left transition-all flex items-center gap-3 ${
+                        showResult === 'correct' && idx === activeQuestion.answer
+                          ? 'bg-green-500 border-green-300 text-white scale-105'
+                          : showResult === 'incorrect' && idx !== activeQuestion.answer
+                          ? 'bg-red-500 border-red-300 text-white'
+                          : 'bg-emerald-800 border-emerald-600 hover:bg-emerald-700'
+                      }`}
+                    >
+                      <span className="w-8 h-8 bg-black/20 rounded-full flex items-center justify-center text-sm">{String.fromCharCode(65 + idx)}</span>
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+
+                {showResult && (
+                  <div className={`mt-6 text-center text-xl font-black p-3 rounded-2xl animate-bounce ${showResult === 'correct' ? 'text-yellow-400 bg-yellow-400/10' : 'text-red-400 bg-red-400/10'}`}>
+                    {showResult === 'correct' ? '🎉 CHÍNH XÁC! HÃY CHỌN CHỮ CÁI!' : '❌ TIẾC QUÁ! SAI RỒI!'}
+                  </div>
+                )}
+
+                <button onClick={() => setActiveQuestion(null)} className="mt-auto text-emerald-300 text-xs font-bold uppercase tracking-widest hover:text-white transition-colors py-4">
+                  Quay lại bảng câu hỏi
+                </button>
+              </div>
+            )}
+        </div>
+
+        {/* RIGHT: SECURE KEYWORD GAME */}
+        <div className="col-span-4 bg-[#065f46] p-4 rounded-3xl border border-emerald-500/30 shadow-2xl flex flex-col">
+          <div className="flex items-center justify-center gap-2 mb-6">
+            <LucideTrophy className="w-6 h-6 text-yellow-400" />
+            <h2 className="text-xl font-black uppercase tracking-wider">Từ Khóa Bí Mật</h2>
+          </div>
+          
+          {showKeywordInput ? (
+            <div className="bg-emerald-900/50 p-6 rounded-2xl border border-emerald-700/50 flex-1 flex flex-col justify-center gap-4">
+              <div className="text-center">
+                <LucideLock className="w-12 h-12 mx-auto text-yellow-500 mb-2 opacity-50" />
+                <p className="text-sm font-bold text-emerald-200">Giáo viên thiết lập từ khóa ẩn</p>
+              </div>
+              <div className="relative">
+                <input 
+                  type={isSecureEntry ? "password" : "text"}
+                  placeholder="Nhập từ khóa tại đây..."
+                  value={tempKeyword}
+                  onChange={(e) => setTempKeyword(e.target.value)}
+                  className="w-full p-4 pr-12 rounded-xl bg-black/30 border border-emerald-600 text-white text-center text-xl font-bold focus:ring-2 focus:ring-yellow-500 outline-none"
+                />
+                <button 
+                  onClick={() => setIsSecureEntry(!isSecureEntry)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-emerald-400 hover:text-white"
+                >
+                  {isSecureEntry ? <LucideEyeOff size={20} /> : <LucideEye size={20} />}
+                </button>
+              </div>
+              <button 
+                onClick={setupGame}
+                disabled={!tempKeyword}
+                className="w-full py-4 bg-yellow-500 hover:bg-yellow-400 text-[#064e3b] rounded-xl font-black text-lg transition-all shadow-lg active:scale-95"
+              >
+                BẮT ĐẦU GIẢI MÃ
+              </button>
+            </div>
+          ) : (
+            <div className="flex-1 flex flex-col h-full">
+              {/* Display area */}
+              <div className="flex justify-center flex-wrap gap-2 mb-10 p-2">
+                {targetKeyword.split('').map((char, i) => (
+                  <div 
+                    key={i}
+                    className={`w-10 h-14 rounded-lg border-2 flex items-center justify-center text-2xl font-black shadow-xl transition-all duration-700 ${
+                      char === ' ' 
+                        ? 'border-transparent' 
+                        : revealedIndices.includes(i) 
+                          ? 'bg-yellow-400 border-yellow-200 text-[#064e3b] rotate-[360deg] scale-110' 
+                          : 'bg-emerald-800 border-emerald-700 text-transparent'
+                    }`}
+                  >
+                    {char}
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-auto">
+                <div className={`p-3 rounded-xl text-center text-sm font-bold mb-4 transition-all ${canPickLetter ? 'bg-yellow-400 text-[#064e3b] animate-pulse' : 'bg-black/20 text-emerald-400'}`}>
+                  {canPickLetter ? "✨ HÃY CHỌN 1 CHỮ CÁI DƯỚI ĐÂY!" : "Trả lời đúng để mở chữ cái"}
+                </div>
+                
+                <div className="bg-black/30 p-5 rounded-2xl min-h-[160px] flex flex-wrap justify-center gap-3 border border-emerald-800/50 content-center shadow-inner">
+                  {jumbledLetters.map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() => pickLetter(item)}
+                      disabled={!canPickLetter}
+                      className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-2xl transition-all shadow-lg ${
+                        canPickLetter 
+                          ? 'bg-white text-emerald-900 hover:scale-125 cursor-pointer ring-4 ring-yellow-400/50' 
+                          : 'bg-emerald-800 text-emerald-700 cursor-not-allowed opacity-30'
+                      }`}
+                    >
+                      {item.char}
+                    </button>
+                  ))}
+                  {jumbledLetters.length === 0 && targetKeyword !== "" && (
+                    <div className="text-center w-full animate-bounce">
+                      <p className="text-yellow-400 font-black text-3xl drop-shadow-lg">CHIẾN THẮNG! 🏆</p>
+                      <p className="text-xs text-emerald-300 mt-2">Học sinh đã giải mã thành công</p>
+                    </div>
+                  )}
+                </div>
+                
+                <button 
+                  onClick={resetKeyword}
+                  className="w-full mt-6 py-2 text-[10px] text-emerald-500 hover:text-emerald-300 font-bold uppercase tracking-[0.2em] transition-colors"
+                >
+                  Thiết lập từ khóa mới
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+      </div>
+
+      <style>{`
+        @keyframes fadeIn {
+          from { opacity: 0; transform: scale(0.9); }
+          to { opacity: 1; transform: scale(1); }
+        }
+        .animate-fadeIn {
+          animation: fadeIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default App;
